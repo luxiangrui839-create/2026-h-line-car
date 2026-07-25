@@ -1,0 +1,11 @@
+# CCS Build Output
+Debug/
+Release/
+
+# Editor
+.vscode/
+.idea/
+
+# OS
+Thumbs.db
+Desktop.ini
