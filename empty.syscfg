@@ -15,10 +15,14 @@
  */
 const GPIO   = scripting.addModule("/ti/driverlib/GPIO", {}, false);
 const GPIO1  = GPIO.addInstance();
+const GPIO2  = GPIO.addInstance();
+const GPIO3  = GPIO.addInstance();
 const I2C    = scripting.addModule("/ti/driverlib/I2C", {}, false);
 const I2C1   = I2C.addInstance();
 const PWM    = scripting.addModule("/ti/driverlib/PWM", {}, false);
 const PWM1   = PWM.addInstance();
+const SPI    = scripting.addModule("/ti/driverlib/SPI", {}, false);
+const SPI1   = SPI.addInstance();
 const SYSCTL = scripting.addModule("/ti/driverlib/SYSCTL");
 const TIMER  = scripting.addModule("/ti/driverlib/TIMER", {}, false);
 const TIMER1 = TIMER.addInstance();
@@ -61,6 +65,16 @@ GPIO1.associatedPins[7].polarity    = "RISE_FALL";
 GPIO1.associatedPins[7].inputFilter = "1_CYCLE";
 GPIO1.associatedPins[7].pin.$assign = "PA22";
 
+GPIO2.$name                          = "ICM_CS";
+GPIO2.associatedPins[0].$name        = "CS";
+GPIO2.associatedPins[0].initialValue = "SET";
+GPIO2.associatedPins[0].pin.$assign  = "PB6";
+
+GPIO3.$name                          = "PB17_DEFAULT_LOW";
+GPIO3.associatedPins[0].$name        = "OUTPUT_LOW";
+GPIO3.associatedPins[0].initialValue = "CLEARED";
+GPIO3.associatedPins[0].pin.$assign  = "PB17";
+
 const Board = scripting.addModule("/ti/driverlib/Board", {}, false);
 
 I2C1.$name                             = "OLED_I2C";
@@ -96,6 +110,19 @@ PWM1.ccp1PinConfig.hideOutputInversion  = scripting.forceWrite(false);
 PWM1.ccp1PinConfig.onlyInternalResistor = scripting.forceWrite(false);
 PWM1.ccp1PinConfig.passedPeripheralType = scripting.forceWrite("Digital");
 PWM1.ccp1PinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric1";
+
+SPI1.$name                      = "ICM_SPI";
+SPI1.frameFormat                = "MOTO3";
+SPI1.polarity                   = "1";
+SPI1.phase                      = "1";
+SPI1.targetBitRate              = 2000000;
+SPI1.sclkPinConfig.$name        = "ti_driverlib_gpio_GPIOPinGeneric6";
+SPI1.mosiPinConfig.$name        = "ti_driverlib_gpio_GPIOPinGeneric7";
+SPI1.misoPinConfig.$name        = "ti_driverlib_gpio_GPIOPinGeneric8";
+SPI1.peripheral.$assign         = "SPI0";
+SPI1.peripheral.sclkPin.$assign = "PB18";
+SPI1.peripheral.mosiPin.$assign = "PA14";
+SPI1.peripheral.misoPin.$assign = "PB19";
 
 SYSCTL.forceDefaultClkConfig = true;
 

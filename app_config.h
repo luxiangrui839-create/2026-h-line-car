@@ -2,57 +2,37 @@
 #define APP_CONFIG_H
 
 /*
- * ================================================================
- *                   【主要调参区：现场优先修改】
- * ================================================================
- * 推荐顺序：电机方向/编码器方向 -> 起转死区 -> 基础速度 -> KP -> KD -> 限速。
- * 每次只改一个参数，重新编译、下载，并记录修改前后的运行现象。
+ * 本文件只保存三个任务共同使用的硬件参数。
+ * 循迹、转速、停车和上电等待参数请修改对应的 taskN_config.h。
  */
-
-/* 设为 0 可进行纯传感器/OLED/编码器调试，电机始终保持停止；正常运行设为 1。 */
-#define APP_ENABLE_MOTOR_OUTPUT         (1U)
 
 /*
- * ★ 速度参数（最常调整）
- * BASE：直线基础速度；MAX：循迹输出上限；MIN：克服电机静摩擦的起转死区。
- * 必须满足：0 <= MIN <= BASE <= MAX <= 100。
+ * ============================================================================
+ * 公共硬件调参区：Task1、Task2 和 Task3 共用，必须先于任务参数完成
+ * ============================================================================
+ * 调试顺序：1.灰度黑白与左右 -> 2.电机前进方向 -> 3.编码器正方向
+ *           -> 4.轮周长测距标定。修改这里会同时影响两个任务。
  */
-#define MOTOR_BASE_PWM_PERCENT         (25) /* 仅作为速度前馈标定值保留 */
-#define MOTOR_MAX_PWM_PERCENT          (75) /* ★ 1~100，且必须 >= BASE */
-#define MOTOR_MIN_RUN_PWM_PERCENT      (5) /* ★ 0~BASE，按电机实际起转点设置 */
 
-/*
- * ★ 循迹 PD 参数（最常调整）
- * KP 增大：转向更积极；过大会蛇形。KD 增大：抑制摆动；过大会突然抽动。
- */
-#define TRACK_KP                       (7)  /* ★ 建议 0~20；先调这个 */
-#define TRACK_KD                       (10)  /* ★ 建议 0~30；KP 稳定后再调 */
+/* [步骤1][★★★★★] 0=第0路在车体左侧；1=反转12路排列顺序。 */
+#define GRAY_REVERSE_ORDER             (0)
+/* [步骤1][★★★★★] 鱼眼返回黑线时的有效电平；黑白显示相反时在 0/1 间切换。 */
+#define GRAY_ACTIVE_LEVEL              (1U)
 
-/*
- * ★★★★★ 速度闭环主要参数
- * BASE：直线目标转速；KP：即时纠偏；KI：消除左右轮长期静差。
- */
-#define SPEED_BASE_TARGET_RPM          (100)  /* ★★★★★ 建议首调 40~150 RPM */        //前馈PWM
-#define SPEED_MAX_TARGET_RPM           (200) /* ★★★★ 必须大于 BASE */
-#define SPEED_MIN_TARGET_RPM           (20)  /* ★★★ 过弯内轮最低目标转速 */
-#define SPEED_FEEDFORWARD_PWM_PERCENT  (30)  /* ★★★★★ BASE RPM 对应的实测 PWM */       //前馈PWM
-#define SPEED_KP_NUMERATOR             (1)   /* ★★★★★ KP=分子/分母=0.20 */
-#define SPEED_KP_DENOMINATOR           (20)
-#define SPEED_KI_NUMERATOR             (1)   /* ★★★★★ 每50ms积分系数=0.01 */
-#define SPEED_KI_DENOMINATOR           (220)
-#define SPEED_INTEGRAL_LIMIT_PERCENT   (25)  /* ★★★ 积分最大补偿量 */
-
-/* ★ 灰度状态左右/黑白相反时才修改。 */
-#define GRAY_REVERSE_ORDER             (0)  /* 0：第0位在左；1：第0位在右 */
-#define GRAY_ACTIVE_LEVEL              (1U) /* 1：检测黑线；现场相反则改0 */
-
-/* ★ 正 PWM 时车轮倒转，把对应侧 1 改为 -1。 */
+/* [步骤2][★★★★★] 正目标转速时对应车轮必须向前；倒转就把该侧 1 改成 -1。 */
 #define LEFT_MOTOR_POLARITY            (1)
 #define RIGHT_MOTOR_POLARITY           (1)
 
-/* ★ 手动向前转动车轮时 RPM 应为正；符号相反则修改对应侧。 */
+/* [步骤3][★★★★★] 手动向前转动车轮时 OLED 的 RPM 必须为正，否则翻转该侧符号。 */
 #define LEFT_ENCODER_SIGN              (-1)
 #define RIGHT_ENCODER_SIGN             (1)
+
+/*
+ * 编码器测距标定参数：车轮在地面无打滑滚动一整圈的实际前进距离，单位 mm。
+ * 当前设置为 267 mm，对应 85 mm 轮径（85 × π ≈ 267.04 mm）。精确测量时应在地面滚动 10 圈，
+ * 用总距离除以 10 后填入这里，比直接用直径乘圆周率更准确。
+ */
+#define WHEEL_CIRCUMFERENCE_MM          (267L) /* [步骤4][★★★★] 当前对应 85 mm 轮径。 */
 
 /*
  * ================================================================
@@ -88,18 +68,30 @@
 
 /* 常见 SSD1306 地址为 0x3C，少数模块为 0x3D。 */
 #define OLED_I2C_ADDRESS               (0x3CU)
+/*
+ * ★ OLED 页面选择：
+ * 1 = 显示 ICM45686 通信与陀螺仪调试数据；
+ * 0 = 恢复灰度、PWM、目标转速和实际转速页面。
+ */
+#define OLED_SHOW_ICM45686_DEBUG         (0U)
+/* ICM45686：SPI0 Mode 3，PB18=SCLK、PA14=MOSI、PB19=MISO、PB6=CS。 */
+#define ICM45686_GYRO_RANGE_DPS           (1000L)
+#define ICM45686_ACCEL_RANGE_MG           (4000L)
+#define ICM45686_SAMPLE_TIMEOUT_MS        (50U)
+#define ICM45686_MAX_INTEGRATION_DT_MS    (20U)
+/* 200 Hz 采样：预热约 1 s，零偏平均约 2 s，期间必须静止。 */
+#define ICM45686_GYRO_BIAS_WARMUP_SAMPLES (200U)
+#define ICM45686_GYRO_BIAS_SAMPLES        (400U)
+#define ICM45686_GYRO_ZERO_DEADBAND_RAW   (3)
+/* 手动逆时针转动车身时相对角度应为正；若相反，在 1 和 -1 之间切换。 */
+#define ICM45686_YAW_SIGN                 (1)
 
-#if SPEED_KP_DENOMINATOR <= 0 || SPEED_KI_DENOMINATOR <= 0
-#error "速度 PI 的分母必须大于 0"
-#endif
-#if SPEED_BASE_TARGET_RPM <= 0 || SPEED_MAX_TARGET_RPM <= 0
-#error "速度基础目标和最大目标必须大于 0"
-#endif
-#if SPEED_MIN_TARGET_RPM < 0 || SPEED_MIN_TARGET_RPM > SPEED_BASE_TARGET_RPM
-#error "速度最小目标必须在 0 到基础目标之间"
-#endif
-#if SPEED_BASE_TARGET_RPM > SPEED_MAX_TARGET_RPM
-#error "速度基础目标不能大于最大目标"
-#endif
+/* ★ 按角度原地转弯：高速段、接近目标后的低速段、容差、稳定时间和超时。 */
+#define TURN_FAST_RPM                    (40)     /* 远离目标时轮速，降低低频反馈下的过冲。 */
+#define TURN_SLOW_RPM                    (20)     /* 进入减速区后的轮速。 */
+#define TURN_SLOWDOWN_MDEG               (20000L) /* 剩余 20°时减速。 */
+#define TURN_TOLERANCE_MDEG              (1500L)  /* 允许 ±1.5°误差。 */
+#define TURN_SETTLE_COUNT                 (10U)    /* 连续到角确认次数。 */
+#define TURN_TIMEOUT_MS                   (8000U)  /* 转弯超时后立即停车。 */
 
 #endif

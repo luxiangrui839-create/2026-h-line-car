@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-/*OLED瀛楁ā搴擄紝瀹?鍍忕礌锛岄珮16鍍忕礌*/
+/*OLED字模库，宽8像素，高16像素*/
 static const uint8_t OLED_F8x16[]=
 {
 	0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
@@ -293,3 +293,4 @@ static const uint8_t OLED_F8x16[]=
 };
 
 #endif
+

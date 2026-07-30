@@ -148,29 +148,80 @@ bool OLED_Init(void)
     return true;
 }
 
-void OLED_ShowTelemetry(const uint8_t gray[12], int16_t leftPWM,
-    int16_t rightPWM, int16_t leftTargetRPM, int16_t rightTargetRPM,
-    int16_t leftRPM, int16_t rightRPM, bool online)
+void OLED_ShowTelemetry(int32_t distanceMm, int16_t leftPWM,
+    int16_t rightPWM, int16_t leftRPM, int16_t rightRPM, bool online,
+    bool runEnabled, uint32_t elapsedMs, bool timingStopped,
+    uint8_t activeTaskId)
 {
     char line[18];
-    uint8_t i;
+    uint32_t seconds;
+    uint32_t milliseconds;
     if (gRefreshPage == 0U) {
         memset(gFrameBuffer, 0, sizeof(gFrameBuffer));
-        line[0] = 'S'; line[1] = ':';
-        for (i = 0U; i < 12U; i++) line[i + 2U] = gray[i] ? '1' : '0';
-        line[14] = '\0';
+        /* 第一行显示上电后车体中心累计位移，限制位数避免撑出 128 像素屏幕。 */
+        if (distanceMm > 999999L) distanceMm = 999999L;
+        if (distanceMm < -999999L) distanceMm = -999999L;
+        (void)snprintf(line, sizeof(line), "DIST:%+07ldmm", (long)distanceMm);
         drawString16(0U, 0U, line);
         /* PWM 直接显示百分比，正负号表示电机方向。 */
         (void)snprintf(line, sizeof(line), "L:%+03d%% R:%+03d%%",
             leftPWM, rightPWM);
         drawString16(1U, 0U, line);
         /* OLED 保留转速正负号，并限制为 -999~+999，避免异常毛刺撑坏版面。 */
-        (void)snprintf(line, sizeof(line), "T:%+03d R:%+03d",
-            leftTargetRPM, rightTargetRPM);
-        drawString16(2U, 0U, line);
-        (void)snprintf(line, sizeof(line), "V:%+03d R:%+03d",
+        if (leftRPM > 999) leftRPM = 999;
+        if (leftRPM < -999) leftRPM = -999;
+        if (rightRPM > 999) rightRPM = 999;
+        if (rightRPM < -999) rightRPM = -999;
+        (void)snprintf(line, sizeof(line), "VL:%+03d R:%+03d",
             leftRPM, rightRPM);
-        drawString16(3U, 0U, online ? line : "SENSOR:ERR");
+        drawString16(2U, 0U, line);
+
+        seconds = (elapsedMs / 1000U) % 1000U;
+        milliseconds = elapsedMs % 1000U;
+        if (timingStopped) {
+            /* 编码器距离停车后显示最终时间，并保持该数值不再变化。 */
+            (void)snprintf(line, sizeof(line), "T%u END %03lu.%03lus",
+                activeTaskId, (unsigned long)seconds,
+                (unsigned long)milliseconds);
+        } else if (!runEnabled) {
+            (void)snprintf(line, sizeof(line), "T%u WAIT %03lu.%03lus",
+                activeTaskId, (unsigned long)seconds,
+                (unsigned long)milliseconds);
+        } else {
+            (void)snprintf(line, sizeof(line), "%s T%u %03lu.%03lus",
+                online ? "OK" : "ER", activeTaskId,
+                (unsigned long)seconds, (unsigned long)milliseconds);
+        }
+        drawString16(3U, 0U, line);
+    }
+    (void)flushPage(gRefreshPage);
+    gRefreshPage = (uint8_t)((gRefreshPage + 1U) % 8U);
+}
+
+void OLED_ShowICM45686(const ICM45686_Data *data)
+{
+    char line[18];
+    int32_t angle[3];
+    const char *names[3] = {"ROLL", "PITCH", "YAW"};
+    uint8_t i;
+
+    if (data == NULL) return;
+
+    if (gRefreshPage == 0U) {
+        memset(gFrameBuffer, 0, sizeof(gFrameBuffer));
+        (void)snprintf(line, sizeof(line), "ICM45686 %s",
+            data->online ? (data->gyroBiasReady ? "OK" : "BIAS") : "ERR");
+        drawString16(0U, 0U, line);
+        angle[0] = data->rollMdeg; angle[1] = data->pitchMdeg; angle[2] = data->yawMdeg;
+        for (i = 0U; i < 3U; i++) {
+            int32_t value = angle[i];
+            int32_t absValue = value < 0 ? -value : value;
+            if (absValue > 180000) absValue = 180000;
+            (void)snprintf(line, sizeof(line), "%s:%c%ld.%ld deg", names[i],
+                value < 0 ? '-' : '+', (long)(absValue / 1000L),
+                (long)((absValue % 1000L) / 100L));
+            drawString16((uint8_t)(i + 1U), 0U, line);
+        }
     }
     (void)flushPage(gRefreshPage);
     gRefreshPage = (uint8_t)((gRefreshPage + 1U) % 8U);

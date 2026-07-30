@@ -82,3 +82,26 @@ int32_t Encoder_GetLeftCount(void) { return gLeftCount; }
 int32_t Encoder_GetRightCount(void) { return gRightCount; }
 int16_t Encoder_GetLeftRPM(void) { return gLeftRPM; }
 int16_t Encoder_GetRightRPM(void) { return gRightRPM; }
+
+int32_t Encoder_GetDistanceMm(void)
+{
+    int32_t left;
+    int32_t right;
+    int64_t centerCount;
+    uint32_t primask = __get_PRIMASK();
+
+    /* 两个累计计数必须在同一个快照中读取，避免中断恰好更新其中一侧。 */
+    __disable_irq();
+    left = gLeftCount;
+    right = gRightCount;
+    if (!primask) __enable_irq();
+
+    /*
+     * 先修正左右编码器的安装方向，再取两轮平均值作为车体中心位移。
+     * 正常前进为正、倒车为负；原地旋转时两轮位移相反，结果接近 0。
+     */
+    centerCount = ((int64_t)left * LEFT_ENCODER_SIGN +
+        (int64_t)right * RIGHT_ENCODER_SIGN) / 2L;
+    return (int32_t)((centerCount * WHEEL_CIRCUMFERENCE_MM) /
+        ENCODER_COUNTS_PER_WHEEL_REV);
+}
